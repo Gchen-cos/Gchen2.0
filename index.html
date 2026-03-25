@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>月度自动排班系统</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style2.css">
+  <link rel="stylesheet" href="style3.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="header-left"><div class="app-logo">排</div><span class="app-title">月度自动排班系统</span></div>
+  <div class="header-center">
+    <button class="btn btn-ghost btn-icon" id="prevMonth">&#8249;</button>
+    <span class="month-display" id="monthDisplay"></span>
+    <button class="btn btn-ghost btn-icon" id="nextMonth">&#8250;</button>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-secondary btn-sm" id="exportBackup">⬇ 备份</button>
+    <button class="btn btn-secondary btn-sm" id="importBackupBtn">⬆ 恢复</button>
+    <input type="file" id="importBackupInput" accept=".json" style="display:none">
+    <button class="btn btn-primary btn-sm" id="generateBtn">⚡ 生成排班</button>
+  </div>
+</header>
+<div class="app-container">
+<aside class="sidebar">
+  <div class="card">
+    <div class="card-header"><span class="card-title"><span class="icon">👥</span>员工管理</span><button class="btn btn-ghost btn-icon btn-sm" id="addEmployeeBtn">＋</button></div>
+    <div class="card-body"><div class="employee-list" id="employeeList"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-title"><span class="icon">⚙</span>排班规则</span></div>
+    <div class="card-body">
+      <div class="form-group"><label class="form-label">每日上班人数</label><div class="number-input"><button id="workCountDec">−</button><input type="number" id="dailyWorkCount" value="2" min="1" max="10"><button id="workCountInc">＋</button></div></div>
+      <div class="form-group"><label class="form-label">排班节奏</label><select class="form-select" id="scheduleMode"><option value="balanced">天数平均优先</option><option value="1on2off">严格上一休二</option><option value="1on1off">严格上一休一</option></select></div>
+      <div class="form-group"><label class="form-label">排班范围</label><div style="display:flex;gap:4px;align-items:center"><input type="date" class="form-input" id="rangeStart" style="flex:1;min-width:0"><span style="color:var(--text-muted);font-size:11px">至</span><input type="date" class="form-input" id="rangeEnd" style="flex:1;min-width:0"></div><button class="btn btn-ghost btn-sm" id="rangeReset" style="margin-top:4px;color:var(--text-muted);width:100%">↺ 重置为当月全部</button></div>
+      <div class="form-group"><label class="form-label">特殊日期上班人数</label><div style="display:flex;gap:6px"><input type="date" class="form-input" id="specialDate" style="flex:1"><div class="number-input" style="width:90px"><button id="spCountDec">−</button><input type="number" id="specialCount" value="2" min="0" max="10"><button id="spCountInc">＋</button></div></div><button class="btn btn-secondary btn-sm" id="addSpecialDate" style="margin-top:4px">添加特殊日期</button><div class="special-dates-list" id="specialDatesList"></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-title"><span class="icon">🎨</span>颜色配置</span><button class="btn btn-ghost btn-sm" id="resetColors">重置</button></div>
+    <div class="card-body"><div class="color-config-grid"><div class="color-config-item"><label>上班</label><input type="color" id="colorWork" value="#1a3a23"><input type="color" id="colorWorkText" value="#3fb950"></div><div class="color-config-item"><label>休假</label><input type="color" id="colorOff" value="#1c2128"><input type="color" id="colorOffText" value="#8b949e"></div><div class="color-config-item"><label>锁定</label><input type="color" id="colorLocked" value="#2d1f4e"><input type="color" id="colorLockedText" value="#bc8cff"></div><div class="color-config-item"><label>周末</label><input type="color" id="colorWeekend" value="#1f1a0d"><input type="color" id="colorWeekendText" value="#d29922"></div></div></div>
+  </div>
+  <div class="card"><div class="card-header"><span class="card-title"><span class="icon">📊</span>排班统计</span></div><div class="card-body"><div id="statsPanel"></div></div></div>
+  <div class="card"><div class="card-header"><span class="card-title"><span class="icon">⏱</span>工时统计</span></div><div class="card-body"><div id="hoursPanel"></div></div></div>
+  <div class="card"><div class="card-header"><span class="card-title"><span class="icon">🤝</span>搭档统计</span><button class="btn btn-ghost btn-sm" id="calcPartners">统计</button></div><div class="card-body"><div id="partnerStats"></div></div></div>
+</aside>
+<main class="main-content">
+  <div class="table-mode-bar">
+    <button class="table-mode-tab active" data-mode="internal">📋 内部真实班表</button>
+    <button class="table-mode-tab" data-mode="compliance">✅ 领导合规班表</button>
+    <button class="btn btn-success btn-sm" id="genComplianceBtn" style="display:none;margin-left:auto">⚡ 一键生成合规班表</button>
+  </div>
+  <div class="toolbar">
+    <div class="toolbar-left"><div class="view-tabs"><button class="view-tab active" data-view="calendar">月历视图</button><button class="view-tab" data-view="person">单人视图</button><button class="view-tab" data-view="list">列表视图</button></div><select class="form-select" id="personSelect" style="display:none;width:120px"></select></div>
+    <div class="toolbar-right"><button class="btn btn-warning btn-sm" id="clearManualBtn">清空手动</button><button class="btn btn-secondary btn-sm" id="clearAutoBtn">清空自动</button><button class="btn btn-danger btn-sm" id="resetAllBtn">重置全部</button><div style="width:1px;height:20px;background:var(--border)"></div><button class="btn btn-secondary btn-sm" id="exportExcel">Excel</button><button class="btn btn-secondary btn-sm" id="exportCSV">CSV</button><button class="btn btn-secondary btn-sm" id="exportImage">图片</button></div>
+  </div>
+  <div class="alert-box" id="alertBox" style="display:none"></div>
+  <div id="calendarView"><div class="calendar-container" id="calendarContainer"><div class="calendar-header" id="calendarHeader"></div><div class="calendar-grid" id="calendarGrid"></div></div></div>
+  <div id="personView" style="display:none"><div class="person-view-container" id="personViewContainer"></div></div>
+  <div id="listView" style="display:none"><div class="list-view-container" id="listViewContainer"></div></div>
+</main>
+</div>
+<div class="modal-overlay" id="cellModal" style="display:none">
+  <div class="modal">
+    <div class="modal-header"><span class="modal-title" id="cellModalTitle">编辑排班</span><button class="btn btn-ghost btn-icon" id="closeCellModal">✕</button></div>
+    <div class="modal-body" id="cellModalBody"></div>
+    <div class="modal-footer"><button class="btn btn-secondary" id="cellModalCancel">取消</button><button class="btn btn-primary" id="cellModalSave">保存</button></div>
+  </div>
+</div>
+<div class="tooltip" id="tooltip" style="display:none"></div>
+<script src="app.js"></script>
+<script src="app2.js"></script>
+<script src="app2b.js"></script>
+<script src="app3.js"></script>
+<script src="app3b.js"></script>
+<script src="app4.js"></script>
+</body>
+</html>
